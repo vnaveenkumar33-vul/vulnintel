@@ -1,5 +1,7 @@
 # VulnIntel - Vulnerability Intelligence
 
+**Live demo:** https://vulnintel-yfav.onrender.com (free plan - the first visit after a quiet spell takes about a minute to wake up).
+
 A local vulnerability-intelligence tool. Type a CVE and get one report with:
 
 - **Severity**: CVSS score and a plain-words attack profile ("Attack from: Network").

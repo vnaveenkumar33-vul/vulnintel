@@ -1,0 +1,6 @@
+# demo
+Django==3.2.0
+requests==2.19.0
+PyYAML>=5.3
+jinja2==2.10   # old
+numpy

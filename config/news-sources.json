@@ -1,0 +1,17 @@
+{
+  "_help": "News and advisory feeds for 'Today's News'. Add a feed: copy one block, give it a new id (a-z, 0-9, -), name, https url and type (news | vendor | government | research). Switch one off: \"enabled\": false. Optional: maxItems (1-100, default 30), excludeTitle (a regular expression; matching titles are skipped). Changes apply on the next Refresh - no restart needed.",
+  "sources": [
+    { "id": "cisa-advisories", "name": "CISA Alerts & Advisories", "type": "government", "url": "https://www.cisa.gov/cybersecurity-advisories/all.xml", "enabled": true },
+    { "id": "bleepingcomputer", "name": "BleepingComputer", "type": "news", "url": "https://www.bleepingcomputer.com/feed/", "enabled": true },
+    { "id": "thehackernews", "name": "The Hacker News", "type": "news", "url": "https://feeds.feedburner.com/TheHackersNews", "enabled": true },
+    { "id": "securityweek", "name": "SecurityWeek", "type": "news", "url": "https://www.securityweek.com/feed/", "enabled": true },
+    { "id": "darkreading", "name": "Dark Reading", "type": "news", "url": "https://www.darkreading.com/rss.xml", "enabled": true },
+    { "id": "krebs", "name": "Krebs on Security", "type": "news", "url": "https://krebsonsecurity.com/feed/", "enabled": true },
+    { "id": "databreaches", "name": "DataBreaches.net", "type": "news", "url": "https://databreaches.net/feed/", "enabled": true },
+    { "id": "msrc", "name": "Microsoft Security Response Center", "type": "vendor", "url": "https://api.msrc.microsoft.com/update-guide/rss", "enabled": true, "maxItems": 40, "excludeTitle": "^Chromium" },
+    { "id": "cisco-psirt", "name": "Cisco Security Advisories", "type": "vendor", "url": "https://sec.cloudapps.cisco.com/security/center/psirtrss20/CiscoSecurityAdvisory.xml", "enabled": true },
+    { "id": "fortinet-psirt", "name": "Fortinet PSIRT", "type": "vendor", "url": "https://filestore.fortinet.com/fortiguard/rss/ir.xml", "enabled": true },
+    { "id": "zdi", "name": "Zero Day Initiative", "type": "research", "url": "https://www.zerodayinitiative.com/rss/published/", "enabled": true, "maxItems": 40 },
+    { "id": "project-zero", "name": "Google Project Zero", "type": "research", "url": "https://googleprojectzero.blogspot.com/feeds/posts/default", "enabled": true }
+  ]
+}

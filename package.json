@@ -1,0 +1,20 @@
+{
+  "name": "vulnintel",
+  "version": "1.0.0",
+  "private": true,
+  "description": "VulnIntel - local vulnerability intelligence: CVE lookup, exploitation status, remediation, vendor advisories, related CVEs and today's zero-day / exploited / breach news, with PDF export. Free public data only; nothing is saved.",
+  "type": "module",
+  "main": "server/index.js",
+  "scripts": {
+    "start": "node --env-file-if-exists=.env server/index.js",
+    "selftest": "node --env-file-if-exists=.env scripts/selftest.js"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "express": "^5.3.0",
+    "fast-xml-parser": "^5.12.1",
+    "pdfkit": "^0.21.0"
+  }
+}

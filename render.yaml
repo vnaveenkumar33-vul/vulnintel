@@ -1,0 +1,22 @@
+# Render "Blueprint": how Render runs VulnIntel as a public website.
+# In Render: New + -> Blueprint -> pick this GitHub repository.
+services:
+  - type: web
+    name: vulnintel
+    runtime: node
+    plan: free
+    buildCommand: npm ci --omit=dev
+    startCommand: node server/index.js
+    healthCheckPath: /healthz
+    autoDeploy: true
+    envVars:
+      - key: PUBLIC_MODE # public website: fair-use limits, small uploads, Exposure check limited
+        value: "1"
+      - key: NODE_OPTIONS # keep memory inside the free plan's 512 MB
+        value: --max-old-space-size=256
+      - key: NODE_VERSION
+        value: "22"
+      - key: NVD_API_KEY # optional, free from nvd.nist.gov - typed into Render, never into GitHub
+        sync: false
+      - key: GITHUB_TOKEN # optional - typed into Render, never into GitHub
+        sync: false

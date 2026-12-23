@@ -1,0 +1,6 @@
+node_modules/
+.env
+*.log
+
+# private notes - stay on this PC only
+DEPLOY-PLAN.md

@@ -10,10 +10,24 @@ registerSource("sigma", "SigmaHQ detection rules", "https://github.com/SigmaHQ/s
 
 const URL_ = "https://github.com/SigmaHQ/sigma/releases/latest/download/sigma_all_rules.zip";
 
-/** Top-level "key: value" from a Sigma YAML file (enough for display). */
+/** Top-level "key: value" from a Sigma YAML file (enough for display).
+ *  Also reads values written over several indented lines, e.g. "description: |". */
 function field(yml, key) {
-  const m = yml.match(new RegExp(`^${key}:\\s*(.+)$`, "m"));
-  return m ? m[1].trim().replace(/^['"]|['"]$/g, "") : null;
+  const m = yml.match(new RegExp(`^${key}:[ \\t]*(.*)$`, "m"));
+  if (!m) return null;
+  const first = m[1].trim();
+  const block = /^[|>][-+0-9]*$/.test(first); // "|" or ">" = the text is on the lines below
+  const parts = block ? [] : [first];
+  let pos = m.index + m[0].length;
+  while (pos < yml.length) {
+    const end = yml.indexOf("\n", pos + 1);
+    const line = yml.slice(pos + 1, end === -1 ? yml.length : end).replace(/\r$/, "");
+    if (line.trim() && !/^[ \t]/.test(line)) break; // next top-level key
+    if (line.trim()) parts.push(line.trim());
+    pos = end === -1 ? yml.length : end;
+  }
+  const text = parts.join(" ").trim();
+  return (block ? text : text.replace(/^['"]|['"]$/g, "")) || null;
 }
 
 function logsource(yml) {

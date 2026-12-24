@@ -83,5 +83,21 @@ await tryIt("Exposure lookup (Shodan InternetDB)", async () => {
   return d ? `${d.ports.length} open ports seen on a public test IP` : "no data (still reachable)";
 });
 
+await tryIt("Name search (nicknames, CISA KEV names, MITRE groups)", async () => {
+  const { NICKNAMES } = await import("../server/intel/nicknames.js");
+  const all = NICKNAMES.flatMap((n) => [n.name, ...n.aliases].map((a) => a.toLowerCase().replace(/[^a-z0-9]/g, "")));
+  if (new Set(all).size !== all.length) throw new Error("a nickname or alias is listed twice");
+  const badId = NICKNAMES.flatMap((n) => n.cves).find((c) => !/^CVE-\d{4}-\d{4,7}$/.test(c));
+  if (badId) throw new Error(`bad CVE number in nickname list: ${badId}`);
+  const { searchCves } = await import("../server/features/cve/search.js");
+  const a = await searchCves("Log4Shell");
+  if (a.results[0]?.id !== "CVE-2021-44228") throw new Error("Log4Shell did not find CVE-2021-44228");
+  const b = await searchCves("Palo Alto Networks PAN-OS Command Injection Vulnerability");
+  if (!b.results.some((x) => x.id === "CVE-2024-3400" && x.exact)) throw new Error("exact CISA KEV name did not find CVE-2024-3400");
+  const c = await searchCves("Cozy Bear");
+  if (!c.groups.some((g) => g.name === "APT29")) throw new Error("Cozy Bear did not find APT29");
+  return `${NICKNAMES.length} nicknames; Log4Shell, exact KEV name and Cozy Bear -> APT29 all found`;
+});
+
 console.log(failed ? `\n${failed} check(s) failed.` : "\nAll checks passed.");
 process.exit(failed ? 1 : 0);

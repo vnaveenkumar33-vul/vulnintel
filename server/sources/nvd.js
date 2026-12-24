@@ -64,12 +64,13 @@ export async function getCve(id) {
 /**
  * Newest CVEs for one product. NVD lists oldest first, so: ask for the
  * total, then read the last page.
- * @param {{cpe?: string|null, keyword?: string|null}} match
+ * @param {{cpe?: string|null, keyword?: string|null, exact?: boolean}} match
+ *   exact=false: all the words, in any order (name search); default: the exact phrase.
  */
-export async function newestFor({ cpe, keyword }, count = 12) {
+export async function newestFor({ cpe, keyword, exact = true }, count = 12) {
   const filter = cpe
     ? `virtualMatchString=${encodeURIComponent(cpe)}`
-    : `keywordSearch=${encodeURIComponent(keyword)}&keywordExactMatch`;
+    : `keywordSearch=${encodeURIComponent(keyword)}${exact ? "&keywordExactMatch" : ""}`;
   const first = await nvdGet(`${filter}&resultsPerPage=1&noRejected`);
   const total = first?.totalResults ?? 0;
   if (total <= 1) return { total, items: (first?.vulnerabilities ?? []).map((v) => v.cve) };

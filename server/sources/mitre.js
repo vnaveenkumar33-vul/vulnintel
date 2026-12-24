@@ -39,8 +39,9 @@ const data = createDataset({
         attackId: ref.external_id || null,
         url: ref.url || null,
         aliases: (o.aliases || o.x_mitre_aliases || []).filter((a) => a !== o.name).slice(0, 6),
+        allAliases: (o.aliases || o.x_mitre_aliases || []).filter((a) => a !== o.name), // for name search
         how: how || "",
-        about: clean(o.description).slice(0, 240),
+        about: clamp(clean(o.description), 240),
       });
       map.set(id, list);
     };
@@ -61,13 +62,32 @@ const data = createDataset({
 
 /** Threat groups / campaigns / malware that ATT&CK documents using this CVE. */
 export async function actorsFor(id) {
-  return ((await data.get()).get(id) || []).map(({ stixId, ...rest }) => rest);
+  return ((await data.get()).get(id) || []).map(({ stixId, allAliases, ...rest }) => rest);
 }
 
 /** id -> number of documented actors (for bulk lists). */
 export async function actorCounts() {
   const map = await data.get();
   return (id) => map.get(id)?.length || 0;
+}
+
+/** Every group / campaign / malware with the CVEs it is documented using (for name search). */
+let indexFor = null;
+let index = [];
+export async function actorIndex() {
+  const map = await data.get();
+  if (indexFor === map) return index;
+  const byActor = new Map();
+  for (const [cve, list] of map) {
+    for (const a of list) {
+      let e = byActor.get(a.stixId);
+      if (!e) byActor.set(a.stixId, (e = { name: a.name, kind: a.kind, attackId: a.attackId, url: a.url, aliases: a.aliases, allAliases: a.allAliases, about: a.about, cves: [] }));
+      e.cves.push(cve);
+    }
+  }
+  index = [...byActor.values()];
+  indexFor = map;
+  return index;
 }
 
 export const warmMitre = () => data.get();

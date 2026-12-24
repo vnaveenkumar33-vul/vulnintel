@@ -2,7 +2,7 @@
 
 **Live demo:** https://vulnintel-yfav.onrender.com (free plan - the first visit after a quiet spell takes about a minute to wake up).
 
-A local vulnerability-intelligence tool. Type a CVE and get one report with:
+A vulnerability-intelligence tool. Type a CVE and get one report with:
 
 - **Severity**: CVSS score and a plain-words attack profile ("Attack from: Network").
 - **Exploitation**: CISA KEV status, ransomware use, CISA SSVC, and the EPSS attack chance with a 30-day trend.
@@ -14,6 +14,8 @@ A local vulnerability-intelligence tool. Type a CVE and get one report with:
 - **Detection rules**: Suricata / Snort network rules (ET Open), Sigma log rules (SigmaHQ) and the Nuclei check - with a Copy button.
 - **Related CVEs**: other exploited CVEs in the same product, and the newest CVEs for it.
 - **Download PDF** and **Copy ticket text**.
+
+**Don't know the number? Type the name.** The same box finds CVEs by famous nickname (Log4Shell, ProxyLogon - 49 names), by exact or partial official CISA KEV name, by hacker group (APT29, Cozy Bear, G0016 - MITRE ATT&CK) or by any keywords (NVD). Exploited CVEs are listed first.
 
 More screens for vulnerability analysts (every one has a PDF, and list screens have an Excel/CSV export):
 

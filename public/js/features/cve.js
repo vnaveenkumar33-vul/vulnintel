@@ -1,9 +1,11 @@
-// Screen: CVE Lookup (#/cve/CVE-2024-3400)
+// Screen: CVE Lookup (#/cve/CVE-2024-3400) and name search (#/cve?q=Log4Shell)
 
 import { ext, factGrid, h, icon, toast } from "../lib/dom.js";
 import { download, getJson } from "../lib/api.js";
 import { LEVEL, SEV_COLOR, daysFromNow, epssPct, fmtDate, fmtDateTime, normalizeCveId, num, pct, rankText } from "../lib/format.js";
 import { meter, scoreRing, sparkline } from "../lib/charts.js";
+
+const NAME_EXAMPLES = ["Log4Shell", "Citrix Bleed", "Fortinet SSL VPN", "APT29"];
 
 const EXAMPLES = [
   ["CVE-2024-3400", "Palo Alto PAN-OS"],
@@ -29,6 +31,12 @@ export function update(route) {
   if (!raw) {
     S.abort?.abort();
     S.id = null;
+    const q = (route.query.get("q") || "").trim();
+    if (q) {
+      renderHero(true, q);
+      search(q);
+      return;
+    }
     renderHero(false, "");
     renderWelcome();
     document.title = "CVE Lookup · VulnIntel";
@@ -36,8 +44,11 @@ export function update(route) {
   }
   const id = normalizeCveId(raw);
   if (!id) {
+    // not a CVE number: treat it as a name search
+    S.id = null;
+    S.ctx.replace(`#/cve?q=${encodeURIComponent(raw)}`);
     renderHero(true, raw);
-    S.results.replaceChildren(problem("That isn't a CVE number", "Use the form CVE-YEAR-NUMBER, for example CVE-2024-3400."));
+    search(raw);
     return;
   }
   if (id === S.id && !fresh) return;
@@ -54,22 +65,23 @@ export function unmount() {
 
 function renderHero(compact, value) {
   const input = h("input", {
-    type: "text", value, maxlength: 30, autocomplete: "off", spellcheck: "false",
-    placeholder: "Enter a CVE - e.g. CVE-2024-3400", "aria-label": "CVE number", "data-autofocus": true,
+    type: "text", value, maxlength: 120, autocomplete: "off", spellcheck: "false",
+    placeholder: "CVE number or name - e.g. CVE-2024-3400, Log4Shell, Fortinet VPN, APT29", "aria-label": "CVE number or vulnerability name", "data-autofocus": true,
   });
   const err = h("div", { class: "search-error", role: "alert" });
   const form = h("form", {
     class: "search",
     onSubmit: (e) => {
       e.preventDefault();
-      const id = normalizeCveId(input.value);
-      if (!id) {
-        err.textContent = "Type a CVE number like CVE-2024-3400 (the letters CVE are optional).";
+      const v = input.value.replace(/\s+/g, " ").trim();
+      if (!v) {
+        err.textContent = "Type a CVE number (CVE-2024-3400) or a name (Log4Shell, a product, a hacker group).";
         input.focus();
         return;
       }
       err.textContent = "";
-      S.ctx.navigate(`#/cve/${id}`);
+      const id = normalizeCveId(v);
+      S.ctx.navigate(id ? `#/cve/${id}` : `#/cve?q=${encodeURIComponent(v)}`);
     },
   }, icon("search", 20), input, h("kbd", { title: "Press / to search" }, "/"), h("button", { class: "btn primary", type: "submit" }, icon("zap", 16), "Analyze"));
 
@@ -81,12 +93,16 @@ function renderHero(compact, value) {
     h("div", { class: "hero" },
       h("span", { class: "eyebrow" }, icon("shield", 14), "Vulnerability intelligence · free public data"),
       h("h1", {}, "Know any CVE ", h("span", { class: "grad" }, "in seconds")),
-      h("p", { class: "lead" }, "Severity, live exploitation status, the vendor's fix, official advisories and related CVEs - from NVD, CVE.org, CISA, FIRST and GitHub in one view. Download it as a PDF."),
+      h("p", { class: "lead" }, "Severity, live exploitation status, the vendor's fix, official advisories and related CVEs - from NVD, CVE.org, CISA, FIRST and GitHub in one view. Download it as a PDF. Don't know the number? Type the name."),
       form,
       err,
       h("div", { class: "examples" },
         h("span", { class: "lbl" }, "Try:"),
         EXAMPLES.map(([id, name]) => h("button", { class: "example", type: "button", onClick: () => S.ctx.navigate(`#/cve/${id}`) }, h("b", {}, id), name)),
+      ),
+      h("div", { class: "examples" },
+        h("span", { class: "lbl" }, "Or search by name:"),
+        NAME_EXAMPLES.map((n) => h("button", { class: "example", type: "button", onClick: () => S.ctx.navigate(`#/cve?q=${encodeURIComponent(n)}`) }, n)),
       ),
     ),
   );
@@ -122,6 +138,89 @@ async function renderWelcome() {
   } catch {
     /* the welcome page works without it */
   }
+}
+
+/* --------------------------------------------------------- name search */
+
+async function search(q) {
+  S.abort?.abort();
+  const ac = new AbortController();
+  S.abort = ac;
+  S.report = null;
+  document.title = `${q} · VulnIntel`;
+  S.results.replaceChildren(h("div", { class: "stack" },
+    h("div", { class: "row faint" }, h("span", { class: "spinner" }), `Searching for "${q}" in famous names, CISA KEV, MITRE ATT&CK and NVD… (NVD can take up to a minute when busy)`),
+    h("div", { class: "skel", style: { height: "240px" } }),
+  ));
+  try {
+    const d = await getJson(`/api/cve/search?q=${encodeURIComponent(q)}`, { signal: ac.signal });
+    if (!S || ac.signal.aborted) return;
+    renderSearch(d);
+  } catch (err) {
+    if (err.name === "AbortError" || !S || ac.signal.aborted) return;
+    const title = err.status === 429 ? "Fair-use limit reached" : err.status === 400 ? "Please check the search" : "Search failed";
+    S.results.replaceChildren(problem(title, err.message, ![400, 429].includes(err.status)));
+  }
+}
+
+const nameLink = (name) => h("button", { class: "example", type: "button", onClick: () => S.ctx.navigate(`#/cve?q=${encodeURIComponent(name)}`) }, name);
+
+function resultRow(r) {
+  const sub = [r.why.join(" · "), r.vendor && r.product ? `${r.vendor} · ${r.product}` : null].filter(Boolean).join("  ·  ");
+  return h("button", { class: "kev-row", type: "button", onClick: () => S.ctx.navigate(`#/cve/${r.id}`) },
+    h("span", { class: `cve-chip ${r.inKev ? "kev" : ""}` }, r.id),
+    h("span", {},
+      h("div", {}, r.name || r.summary || "No description yet"),
+      r.name && r.summary ? h("div", { class: "faint search-sum" }, r.summary) : null,
+      h("div", { class: "faint" }, sub)),
+    h("span", { class: "row" },
+      r.ransomware ? chip("Ransomware", "critical") : null,
+      r.inKev ? chip("Exploited", "critical", "flame") : null,
+      r.score != null ? chip(`${r.score.toFixed(1)} ${LEVEL[r.level] || ""}`.trim(), r.level || "") : null,
+      r.published ? h("span", { class: "faint" }, fmtDate(r.published)) : null),
+  );
+}
+
+function renderSearch(d) {
+  const out = [];
+  for (const msg of Object.values(d.errors || {})) out.push(h("div", { class: "notice warn" }, icon("alert"), msg));
+
+  if (d.nickname) {
+    out.push(h("div", { class: "card" },
+      h("h2", { class: "card-title" }, icon("zap"), d.nickname.name,
+        h("span", { class: "count" }, `${d.nickname.cves.length} assigned CVE${d.nickname.cves.length === 1 ? "" : "s"}`)),
+      h("p", { class: "muted", style: { margin: "0" } }, d.nickname.about)));
+  }
+
+  for (const g of d.groups || []) {
+    out.push(h("div", { class: "card" },
+      h("h2", { class: "card-title" }, icon("users"), `${g.kind}: ${g.name}`,
+        h("span", { class: "count" }, `${g.count} CVE${g.count === 1 ? "" : "s"} documented`)),
+      g.aliases?.length ? h("p", { class: "faint", style: { margin: "0 0 6px" } }, `Also called: ${g.aliases.join(", ")}`) : null,
+      h("p", { class: "muted", style: { margin: "0 0 8px" } }, g.about),
+      g.url ? ext(g.url, `MITRE ATT&CK ${g.attackId || ""}`.trim()) : null));
+  }
+
+  if (d.results.length) {
+    const more = d.total > d.results.length ? ` · showing the first ${d.results.length}` : "";
+    out.push(h("div", { class: "card" },
+      h("h2", { class: "card-title" }, icon("list"), d.exact ? "Assigned CVEs" : "Matching CVEs",
+        h("span", { class: "count" }, `${d.total} found${more} · exploited first`)),
+      d.nvdTotal != null && d.nvdTotal > d.nvdShown
+        ? h("p", { class: "faint", style: { margin: "0 0 8px" } }, `NVD has ${num(d.nvdTotal)} CVEs with these words - showing the newest ${d.nvdShown}. Add more words to narrow it down, or use Product check for an exact product and version.`)
+        : null,
+      d.results.map(resultRow)));
+  } else {
+    out.push(h("div", { class: "card empty" },
+      icon("search", 34),
+      h("h2", { class: "card-title", style: { "justify-content": "center" } }, `No CVEs found for "${d.query}"`),
+      h("p", { class: "muted" }, "Check the spelling, use fewer words, or try the product name (for example \"Fortinet\" or \"Exchange\").")));
+  }
+
+  if (d.suggestions?.length) {
+    out.push(h("div", { class: "examples" }, h("span", { class: "lbl" }, "Did you mean:"), d.suggestions.map((s) => nameLink(s.name))));
+  }
+  S.results.replaceChildren(h("div", { class: "stack" }, ...out));
 }
 
 /* ---------------------------------------------------------------- load */
